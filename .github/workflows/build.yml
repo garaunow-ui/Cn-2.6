@@ -8,6 +8,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cari project
+        id: p
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path "./_src/*" | head -n1)
+          if [ -z "$f" ]; then
+            z=$(find . -maxdepth 2 -name "*.zip" | head -n1)
+            if [ -n "$z" ]; then
+              mkdir -p _src && unzip -q -o "$z" -d _src
+              f=$(find _src -name settings.gradle.kts | head -n1)
+            fi
+          fi
+          if [ -z "$f" ]; then echo "Project Gradle tidak ditemukan di repo"; exit 1; fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,7 +29,8 @@ jobs:
         with:
           gradle-version: 8.9
       - run: gradle assembleDebug --no-daemon
+        working-directory: ${{ steps.p.outputs.dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: ControlCenter-v2.6.0-ColorOS-OneUI9-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.p.outputs.dir }}/app/build/outputs/apk/debug/*.apk
